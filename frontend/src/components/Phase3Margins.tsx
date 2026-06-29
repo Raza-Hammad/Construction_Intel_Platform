@@ -5,6 +5,8 @@ import { TrendingUp, ShieldCheck, AlertTriangle, DollarSign } from 'lucide-react
 const Phase3Margins: React.FC = () => {
   const { pricing, margins, updateMargins, zipCode } = useProject();
   const [benchmark, setBenchmark] = useState<number | null>(null);
+  const [loadingBenchmark, setLoadingBenchmark] = useState(false);
+  const [benchmarkError, setBenchmarkError] = useState<string | null>(null);
 
   const totalBaseCost = pricing.items.reduce((acc, item) => 
     acc + (item.quantity * ((item.unitMaterialCost || 0) + (item.unitLaborCost || 0))), 0);
@@ -15,22 +17,39 @@ const Phase3Margins: React.FC = () => {
   const profitAmt = breakEven * (margins.profit / 100);
   const finalBid = breakEven + profitAmt;
 
+  const totalSqft = pricing.items.reduce((acc, item) => acc + (item.unit === 'sqft' ? item.quantity : 0), 0) || 5000;
+
   useEffect(() => {
     const fetchBenchmark = async () => {
+      setLoadingBenchmark(true);
+      setBenchmarkError(null);
       try {
         const res = await fetch('http://localhost:5000/api/benchmark', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ zipCode, squareFootage: 5000, projectType: "Residential" })
+          body: JSON.stringify({ 
+            zipCode, 
+            squareFootage: totalSqft, 
+            projectType: "commercial_office" 
+          })
         });
         const data = await res.json();
-        setBenchmark(data.replacementCostValue);
+        if (data.available) {
+          setBenchmark(data.replacementCostValue);
+        } else {
+          setBenchmark(null);
+          setBenchmarkError("Service unavailable or API limit reached.");
+        }
       } catch (err) {
         console.error("Benchmark fetch failed", err);
+        setBenchmark(null);
+        setBenchmarkError("Failed to fetch insurance market data.");
+      } finally {
+        setLoadingBenchmark(false);
       }
     };
-    fetchBenchmark();
-  }, [zipCode]);
+    if (zipCode) fetchBenchmark();
+  }, [zipCode, totalSqft]);
 
   const handleSliderChange = (field: keyof typeof margins, value: string) => {
     updateMargins({ ...margins, [field]: parseFloat(value) || 0 });
@@ -79,29 +98,74 @@ const Phase3Margins: React.FC = () => {
             ))}
           </div>
 
-          {benchmark && (
-            <div className={`p-4 rounded-xl border flex items-center gap-4 transition-all ${
-              finalBid <= benchmark 
-                ? "bg-green-50 border-green-200 text-green-800" 
-                : "bg-amber-50 border-amber-200 text-amber-800"
-            }`}>
-              {finalBid <= benchmark ? (
-                <ShieldCheck className="text-green-600 shrink-0" size={32} />
-              ) : (
-                <AlertTriangle className="text-amber-600 shrink-0" size={32} />
-              )}
-              <div>
-                <p className="font-bold text-lg">
-                  {finalBid <= benchmark 
-                    ? `Your bid of $${finalBid.toLocaleString()} is highly competitive.` 
-                    : `Your bid of $${finalBid.toLocaleString()} is above the insurance benchmark.`}
+          {/* Main Risk Assessment Box (Always visible because it depends on totalBaseCost) */}
+          <div className={`p-5 rounded-xl border flex items-start gap-4 transition-all duration-300 shadow-sm ${
+            finalBid < (totalBaseCost * 1.35) * 0.85
+              ? "bg-red-50 border-red-200 text-red-900 shadow-red-100"
+              : finalBid > (totalBaseCost * 1.35) * 1.15
+                ? "bg-amber-50 border-amber-200 text-amber-900 shadow-amber-100"
+                : "bg-green-50 border-green-200 text-green-900 shadow-green-100"
+          }`}>
+            {finalBid < (totalBaseCost * 1.35) * 0.85 ? (
+              <AlertTriangle className="text-red-600 shrink-0 mt-1 transition-transform hover:scale-110" size={32} />
+            ) : finalBid > (totalBaseCost * 1.35) * 1.15 ? (
+              <AlertTriangle className="text-amber-600 shrink-0 mt-1 transition-transform hover:scale-110" size={32} />
+            ) : (
+              <ShieldCheck className="text-green-600 shrink-0 mt-1 transition-transform hover:scale-110" size={32} />
+            )}
+            <div className="flex-1">
+              <div className="flex justify-between items-start mb-2">
+                <p className="font-black text-xl tracking-tight">
+                  {finalBid < (totalBaseCost * 1.35) * 0.85 
+                    ? "Warning: Dangerously Low Bid"
+                    : finalBid > (totalBaseCost * 1.35) * 1.15
+                      ? "Warning: Uncompetitive High Bid"
+                      : "Optimal Competitive Bid"}
                 </p>
-                <p className="text-sm opacity-90">
-                  The CoreLogic insurance rebuild benchmark for zip {zipCode} is <b>${benchmark.toLocaleString()}</b>.
+                <span className="font-mono font-bold px-3 py-1 bg-white bg-opacity-50 rounded-lg text-sm border border-black border-opacity-10">
+                  Your Bid: ${finalBid.toLocaleString(undefined, { maximumFractionDigits: 0 })}
+                </span>
+              </div>
+              
+              <p className="text-sm opacity-90 leading-relaxed font-medium mb-3">
+                {finalBid < (totalBaseCost * 1.35) * 0.85 
+                  ? "This bid might get accepted, but you face extreme risks. A bid this low often leads to zero profit margins, hidden out-of-pocket costs, and severe financial consequences during execution." 
+                  : finalBid > (totalBaseCost * 1.35) * 1.15
+                    ? "This bid is significantly higher than market expectations. It has a high probability of rejection by the client because it exceeds standard optimized pricing models."
+                    : "This is a mathematically optimized bid. It strikes the perfect balance between highly competitive market rates and safe, reliable profit margins for your company."}
+              </p>
+
+              <div className="bg-white bg-opacity-60 rounded-lg p-3 border border-black border-opacity-5">
+                <p className="text-xs font-bold uppercase tracking-wider text-slate-500 mb-1">Market Benchmark Context</p>
+                <p className="text-sm font-medium">
+                  Optimal Target Bid Range based on Industry Standard Margins: 
+                  <br/>
+                  <span className="text-slate-600">
+                    <b>${((totalBaseCost * 1.35) * 0.85).toLocaleString(undefined, { maximumFractionDigits: 0 })}</b> — <b>${((totalBaseCost * 1.35) * 1.15).toLocaleString(undefined, { maximumFractionDigits: 0 })}</b>
+                  </span>
                 </p>
+                
+                {/* Independent CoreLogic Status UI */}
+                <div className="mt-3 pt-3 border-t border-slate-200">
+                  {loadingBenchmark ? (
+                    <div className="flex items-center gap-2 text-blue-600 text-xs animate-pulse">
+                      <TrendingUp size={16} className="animate-bounce" />
+                      <span className="font-bold">Fetching CoreLogic Rebuild Estimate...</span>
+                    </div>
+                  ) : benchmarkError ? (
+                    <div className="flex items-center gap-2 text-red-600 text-xs">
+                      <AlertTriangle size={16} />
+                      <span>{benchmarkError}</span>
+                    </div>
+                  ) : benchmark ? (
+                    <p className="text-xs text-slate-600 font-medium">
+                      CoreLogic Rebuild Estimate for zip {zipCode}: <b>${benchmark.toLocaleString(undefined, { maximumFractionDigits: 0 })}</b>
+                    </p>
+                  ) : null}
+                </div>
               </div>
             </div>
-          )}
+          </div>
         </div>
 
         <div className="space-y-6">

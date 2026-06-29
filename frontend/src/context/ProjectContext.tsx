@@ -1,4 +1,5 @@
-import React, { createContext, useContext, useState, ReactNode } from 'react';
+import React, { createContext, useContext, useState } from 'react';
+import type { ReactNode } from 'react';
 
 export interface BOMItem {
   item: string;
@@ -50,13 +51,10 @@ interface ProjectContextType {
 const ProjectContext = createContext<ProjectContextType | undefined>(undefined);
 
 export const ProjectProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
-  const [projectName, setProjectName] = useState("Mock Project");
-  const [zipCode, setZipCode] = useState("90210");
-  const [currentStep, setCurrentStep] = useState(2); // Start at Phase 2
-  const [bom, setBOM] = useState<BOMItem[]>([
-    { item: "Wall Paint", quantity: 8000, unit: "sqft" },
-    { item: "Carpet", quantity: 3000, unit: "sqft" }
-  ]);
+  const [projectName, setProjectName] = useState("New Project");
+  const [zipCode, setZipCode] = useState("10001");
+  const [currentStep, setCurrentStep] = useState(1); // Start at Phase 1
+  const [bom, setBOM] = useState<BOMItem[]>([]);
   const [pricing, setPricing] = useState<PricingData>({
     items: [],
     workerCount: 2

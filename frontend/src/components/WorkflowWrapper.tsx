@@ -1,5 +1,6 @@
 import React from 'react';
 import { useProject } from '../context/ProjectContext';
+import Phase1Upload from './Phase1Upload';
 import Phase2Pricing from './Phase2Pricing';
 import Phase3Margins from './Phase3Margins';
 import Phase4DueDiligence from './Phase4DueDiligence';
@@ -7,6 +8,7 @@ import Phase5Export from './Phase5Export';
 import { ChevronRight, ChevronLeft, Check } from 'lucide-react';
 
 const steps = [
+  { id: 1, name: 'Blueprint Upload', component: Phase1Upload },
   { id: 2, name: 'Pricing & Labor', component: Phase2Pricing },
   { id: 3, name: 'Margin Analysis', component: Phase3Margins },
   { id: 4, name: 'Due Diligence', component: Phase4DueDiligence },
@@ -16,7 +18,7 @@ const steps = [
 const WorkflowWrapper: React.FC = () => {
   const { currentStep, setCurrentStep, projectName } = useProject();
 
-  const ActiveComponent = steps.find(s => s.id === currentStep)?.component || Phase2Pricing;
+  const ActiveComponent = steps.find(s => s.id === currentStep)?.component || Phase1Upload;
 
   return (
     <div className="min-h-screen bg-slate-50 pb-20">
@@ -42,7 +44,7 @@ const WorkflowWrapper: React.FC = () => {
             <div className="absolute top-1/2 left-0 w-full h-0.5 bg-slate-100 -translate-y-1/2 z-0" />
             <div 
               className="absolute top-1/2 left-0 h-0.5 bg-blue-600 -translate-y-1/2 z-0 transition-all duration-500" 
-              style={{ width: `${((currentStep - 2) / (steps.length - 1)) * 100}%` }}
+              style={{ width: `${((currentStep - 1) / (steps.length - 1)) * 100}%` }}
             />
 
             {steps.map((step, idx) => {
@@ -61,7 +63,7 @@ const WorkflowWrapper: React.FC = () => {
                     isCompleted ? "bg-white border-blue-600 text-blue-600" :
                     "bg-white border-slate-200 text-slate-400"
                   }`}>
-                    {isCompleted ? <Check size={20} /> : <span className="font-bold">{idx + 2}</span>}
+                    {isCompleted ? <Check size={20} /> : <span className="font-bold">{idx + 1}</span>}
                   </div>
                   <span className={`text-xs font-bold whitespace-nowrap hidden sm:block ${
                     isActive ? "text-blue-600" : "text-slate-400"
@@ -84,15 +86,15 @@ const WorkflowWrapper: React.FC = () => {
       <footer className="fixed bottom-0 left-0 w-full bg-white border-t border-slate-200 p-4 z-40">
         <div className="max-w-5xl mx-auto flex justify-between items-center">
           <button
-            onClick={() => setCurrentStep(Math.max(2, currentStep - 1))}
-            disabled={currentStep === 2}
+            onClick={() => setCurrentStep(Math.max(1, currentStep - 1))}
+            disabled={currentStep === 1}
             className="flex items-center gap-2 px-6 py-2 rounded-xl text-slate-600 font-bold hover:bg-slate-100 disabled:opacity-0 transition-all"
           >
             <ChevronLeft size={20} />
             Back
           </button>
           
-          {currentStep < 5 && (
+          {currentStep > 1 && currentStep < 5 && (
             <button
               onClick={() => setCurrentStep(Math.min(5, currentStep + 1))}
               className="bg-blue-600 hover:bg-blue-700 text-white px-8 py-3 rounded-xl font-bold flex items-center gap-2 shadow-lg shadow-blue-100 transition-all"

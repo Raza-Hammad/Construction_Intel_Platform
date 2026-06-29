@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useProject, type DueDiligenceResult } from '../context/ProjectContext';
-import { Search, Building2, CheckCircle, XCircle, History, FileText } from 'lucide-react';
+import { Search, Building2, CheckCircle, XCircle, History, FileText, AlertTriangle } from 'lucide-react';
 
 const Phase4DueDiligence: React.FC = () => {
   const { dueDiligence, addDueDiligence, toggleDueDiligenceReport } = useProject();
@@ -14,22 +14,26 @@ const Phase4DueDiligence: React.FC = () => {
     setError("");
     try {
       const res = await fetch(`http://localhost:5000/api/company-check?name=${encodeURIComponent(query)}`);
-      if (!res.ok) throw new Error("Company not found");
       const data = await res.json();
       
+      if (!data.found) {
+        setError("No records found for this company.");
+        return;
+      }
+      
       const newResult: DueDiligenceResult = {
-        name: data.name,
+        name: data.companyName,
         status: data.status,
-        regNumber: data.regNumber,
+        regNumber: data.registrationNumber,
         jurisdiction: data.jurisdiction,
-        incDate: data.incDate,
+        incDate: data.incorporationDate,
         addToReport: true
       };
       
       addDueDiligence(newResult);
       setQuery("");
     } catch (err: any) {
-      setError(err.message);
+      setError("Company verification service unavailable");
     } finally {
       setLoading(false);
     }
@@ -50,8 +54,8 @@ const Phase4DueDiligence: React.FC = () => {
               <Building2 className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={18} />
               <input 
                 type="text"
-                placeholder="e.g. BuildRight Inc"
-                className="w-full pl-10 pr-4 py-3 border border-slate-200 rounded-xl focus:outline-blue-500 transition-all"
+                placeholder="e.g. Apex Builders LLC"
+                className="w-full pl-10 pr-4 py-3 border border-slate-200 rounded-xl focus:outline-blue-500 transition-all font-medium"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 onKeyDown={(e) => e.key === 'Enter' && checkCompany()}
@@ -65,7 +69,7 @@ const Phase4DueDiligence: React.FC = () => {
               {loading ? "Checking..." : <><Search size={18} /> Check Company</>}
             </button>
           </div>
-          {error && <p className="text-red-500 text-sm flex items-center gap-1"><XCircle size={14} /> {error}</p>}
+          {error && <p className="text-red-500 text-sm flex items-center gap-1 font-medium ml-1"><XCircle size={14} /> {error}</p>}
         </div>
       </div>
 
@@ -77,15 +81,16 @@ const Phase4DueDiligence: React.FC = () => {
         
         {dueDiligence.length === 0 ? (
           <div className="text-center py-12 bg-slate-50 rounded-2xl border-2 border-dashed border-slate-200">
-            <p className="text-slate-400 italic">No companies checked in this session.</p>
+            <p className="text-slate-400 italic font-medium">No companies checked in this session.</p>
           </div>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {dueDiligence.map((result, idx) => {
-              const isActive = result.status.includes("Active");
+            {[...dueDiligence].reverse().map((result, idx) => {
+              const actualIdx = dueDiligence.length - 1 - idx;
+              const isActive = result.status.toLowerCase().includes("active");
               return (
-                <div key={idx} className={`p-6 rounded-2xl border transition-all ${
-                  isActive ? "bg-white border-slate-200" : "bg-red-50 border-red-100"
+                <div key={actualIdx} className={`p-6 rounded-2xl border transition-all ${
+                  isActive ? "bg-white border-slate-200 shadow-sm" : "bg-red-50 border-red-100"
                 }`}>
                   <div className="flex justify-between items-start mb-4">
                     <div className="flex items-center gap-3">
@@ -94,40 +99,40 @@ const Phase4DueDiligence: React.FC = () => {
                       </div>
                       <div>
                         <h4 className="font-bold text-slate-800">{result.name}</h4>
-                        <p className={`text-sm font-semibold ${isActive ? "text-green-600" : "text-red-600"}`}>
+                        <p className={`text-sm font-bold ${isActive ? "text-green-600" : "text-red-600"}`}>
                           {result.status}
                         </p>
                       </div>
                     </div>
                     <label className="flex items-center gap-2 cursor-pointer group">
-                      <span className="text-xs text-slate-400 group-hover:text-slate-600 transition-colors">
+                      <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 group-hover:text-slate-600 transition-colors">
                         Add to Report
                       </span>
                       <input 
                         type="checkbox" 
-                        className="w-4 h-4 rounded accent-blue-600"
+                        className="w-4 h-4 rounded accent-blue-600 cursor-pointer"
                         checked={result.addToReport}
-                        onChange={() => toggleDueDiligenceReport(idx)}
+                        onChange={() => toggleDueDiligenceReport(actualIdx)}
                       />
                     </label>
                   </div>
                   
                   <div className="grid grid-cols-2 gap-y-3 text-sm">
                     <div>
-                      <span className="text-slate-400 block text-xs">Reg Number</span>
-                      <span className="text-slate-700 font-medium">{result.regNumber}</span>
+                      <span className="text-slate-400 block text-[10px] font-bold uppercase">Reg Number</span>
+                      <span className="text-slate-700 font-bold">{result.regNumber}</span>
                     </div>
                     <div>
-                      <span className="text-slate-400 block text-xs">Jurisdiction</span>
-                      <span className="text-slate-700 font-medium">{result.jurisdiction}</span>
+                      <span className="text-slate-400 block text-[10px] font-bold uppercase">Jurisdiction</span>
+                      <span className="text-slate-700 font-bold uppercase">{result.jurisdiction}</span>
                     </div>
                     <div>
-                      <span className="text-slate-400 block text-xs">Inc. Date</span>
-                      <span className="text-slate-700 font-medium">{result.incDate}</span>
+                      <span className="text-slate-400 block text-[10px] font-bold uppercase">Inc. Date</span>
+                      <span className="text-slate-700 font-bold">{result.incDate}</span>
                     </div>
-                    <div className="flex items-end">
-                       {!isActive && <span className="text-red-600 text-xs font-bold uppercase tracking-tighter flex items-center gap-1">
-                        <AlertTriangle size={12}/> Exercise Caution
+                    <div className="flex items-end justify-end">
+                       {!isActive && <span className="text-red-600 text-[10px] font-black uppercase tracking-tighter flex items-center gap-1 bg-red-100 px-2 py-1 rounded">
+                        <AlertTriangle size={10}/> Exercise Caution
                        </span>}
                     </div>
                   </div>
@@ -140,7 +145,7 @@ const Phase4DueDiligence: React.FC = () => {
 
       <div className="bg-blue-50 p-6 rounded-2xl border border-blue-100 flex items-center gap-4">
         <FileText className="text-blue-600 shrink-0" size={24} />
-        <p className="text-sm text-blue-700">
+        <p className="text-sm text-blue-700 font-medium">
           All verified results with "Add to Report" selected will be automatically compiled into the final <b>Estimator's Edge PDF</b>.
         </p>
       </div>
